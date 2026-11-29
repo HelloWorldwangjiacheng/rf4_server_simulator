@@ -48,6 +48,49 @@ func TestLangFromRequestPrecedence(t *testing.T) {
 	}
 }
 
+// 回归：语言切换控件由 renderIndex 注入到 <body> 之后，而管理后台的 body 是两列 grid
+// （theme-aerial.css 的 body{display:grid;grid-template-columns:...}）。它一旦作为普通
+// 块级子元素留在流里就会占掉第一列，侧栏被挤到第二列、main 被顶出视口，整页只剩背景图。
+// 这里同时锁两件事：控件被注入到 body 之后；以及它有脱离流的定位样式。
+func TestLangSwitchDoesNotEnterBodyGridFlow(t *testing.T) {
+	page := string(renderIndex(readIndexHTML(t), "zh"))
+	bodyAt := strings.Index(page, "<body>")
+	navAt := strings.Index(page, `<nav id="lang-switch"`)
+	if bodyAt < 0 || navAt < 0 || navAt < bodyAt {
+		t.Fatal("lang-switch 应当注入在 <body> 之后")
+	}
+
+	// 页面壳引用到的样式表里，必须有一条给 .lang-switch 的规则把它摘出文档流。
+	var css strings.Builder
+	for _, name := range []string{"app.css", "theme-aerial.css"} {
+		raw, err := fs.ReadFile(WebFS(), "app/"+name)
+		if err != nil {
+			t.Fatalf("读内嵌 %s 失败：%v", name, err)
+		}
+		css.Write(raw)
+	}
+	rule := langSwitchCSSRule(css.String())
+	if rule == "" {
+		t.Fatal("样式表里找不到 .lang-switch 规则；它留在 body grid 流里会挤掉侧栏、顶飞 main")
+	}
+	if !strings.Contains(rule, "position:fixed") {
+		t.Fatalf(".lang-switch 必须脱离 body 的 grid 流（position:fixed），实际规则：%s", rule)
+	}
+}
+
+// langSwitchCSSRule 取第一条以 .lang-switch{ 开头的规则声明块；找不到返回空串。
+func langSwitchCSSRule(css string) string {
+	at := strings.Index(css, ".lang-switch{")
+	if at < 0 {
+		return ""
+	}
+	end := strings.Index(css[at:], "}")
+	if end < 0 {
+		return ""
+	}
+	return css[at : at+end+1]
+}
+
 func readIndexHTML(t *testing.T) []byte {
 	t.Helper()
 	raw, err := fs.ReadFile(WebFS(), "index.html")

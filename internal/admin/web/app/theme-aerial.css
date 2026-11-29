@@ -26,6 +26,13 @@ font:16px/1.58 system-ui,'Microsoft YaHei',sans-serif;background:var(--paper);co
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;display:grid;grid-template-columns:clamp(292px,23vw,344px) minmax(0,1fr);min-height:100vh;align-items:start}
+/* 语言切换由服务端注入在 <body> 之后（lang_page.go）。body 是两列 grid，
+   它若作为流内块级子项会占掉第一列，使 .rail 落到第二列、main 溢出视口。
+   因此必须脱离 grid 流，浮到右上角。 */
+.lang-switch{position:fixed;top:10px;right:16px;z-index:40;display:flex;align-items:center;gap:4px;padding:3px 6px;border:1px solid var(--line);border-radius:999px;background:var(--rail);font-size:12px;line-height:1;box-shadow:0 2px 8px #0004}
+.lang-switch a{color:var(--muted);text-decoration:none;padding:4px 8px;border-radius:999px}
+.lang-switch a:hover{color:var(--ink);text-decoration:none}
+.lang-switch a[aria-current=true]{color:var(--ink);background:var(--paper);font-weight:600}
 a{color:var(--accent)}
 .rail{background:var(--rail);border-right:1px solid var(--line);padding:16px 0 12px;display:flex;flex-direction:column;gap:8px;position:sticky;top:0;height:100vh;overflow:auto}
 .brand{padding:0 22px 12px;display:flex;align-items:baseline;gap:10px;border-bottom:1px solid var(--line)}
