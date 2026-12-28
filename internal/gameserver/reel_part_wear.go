@@ -1,10 +1,10 @@
 package gameserver
 
-// 渔轮与鱼竿零件的耐久消耗与渔轮本体耐久聚合。
+// 渔轮与鱼竿零件的耐久消耗与渔轮本体耐久展示。
 //
-// 外面那一格耐久不是独立账本：它是轮内零件剩余寿命的加权结果，最弱的一件还会额外
-// 拉低整体。普通轮聚合六件；电轮的电机（category 81）暂不计入——官服没有电轮受力
-// 数据，磨损通道停扣（2026-11-11 裁定），等抓包样本再补。
+// 外面那一格耐久不是独立账本：按 2026-12-25 官服实机口径，它直接等于主齿轮剩余
+// 寿命；任一熔断件归零则本体为 0（零件坏了整轮坏）。电轮的电机（category 81）暂不
+// 计入——官服没有电轮受力数据，磨损通道停扣（2026-11-11 裁定），等抓包样本再补。
 // 零件按"搏鱼受力秒数"缓慢消耗（官服 4/22 抓包实测：磨损只按受力时间扣，空竿收线
 // 零磨损；速率见 specs/changes/wear-fight-time/spec.md §1）。每竿基准、泡水、断件
 // 冲击、锁轮烧穿曲线等无官服数据支撑的通道已全部删除。摩擦片不参与本矩阵：它是
@@ -270,22 +270,13 @@ func reelWasherLife(currentDrag, ratedDrag float64) float64 {
 	return clampUnit(currentDrag / ratedDrag)
 }
 
-// 本体耐久聚合权重：摩擦片与齿轮最重，保养品轮油与其余件较轻。
-// 电轮电机（81）磨损停扣（官服无电轮数据），聚合不再单列电轮权重。
-const (
-	reelBodyWeightWasher  = 0.25
-	reelBodyWeightGear    = 0.25
-	reelBodyWeightBearing = 0.20
-	reelBodyWeightSpool   = 0.10
-	reelBodyWeightHandle  = 0.10
-	reelBodyWeightOil     = 0.10
-	// reelBodyWeakSpotTolerance 是最弱熔断件对整体耐久的容差：外面那格不能比里面的
-	// 短板好太多，"综合体检"才有意义。
-	reelBodyWeakSpotTolerance = 0.15
-)
-
-// reelBodyFuseCategories 是能把渔轮本体直接拉到损坏的熔断件。轮油只进加权不熔断：
-// 油干了是变差，不是坏。
+// 本体耐久口径（2026-12-25 玩家官服实机确认）：背包与信息面板那一格直接等于主齿轮
+// （主动齿轮，reelPartCatGear）的剩余寿命，不再做多件加权。熔断件仍然有效：任一熔断件
+// 寿命归零，本体就是 0——零件坏了整轮就坏。轮油只反映油况，不进本体也不熔断
+// （油干了是变差，不是坏）。这与竿侧「本体 = 竿坯寿命」是同一口径。
+//
+// 更早的版本是六件加权 + 「最弱熔断件 + 0.15 容差」压顶，那套是没有官服数据支撑的
+// 推断口径，已废弃；历史与回滚经过见 docs/analysis-reel-rod-wear-display-2026-12-14.md §6。
 var reelBodyFuseCategories = []int64{
 	reelPartCatWasher, reelPartCatGear, reelPartCatBearing, reelPartCatSpool, reelPartCatHandle,
 }
@@ -323,31 +314,20 @@ func (s *Server) reelPartLivesInFields(ctx context.Context, reel *store.Item, fi
 	return lives, true
 }
 
-// reelBodyDurabilityInFields 按"本体耐久 = 内部零件综合"算出渔轮本体此刻的耐久：
-// 任一熔断件寿命归零就是 0；否则取 min(加权寿命, 最弱熔断件 + 容差)。
-// 缺件按满寿命处理，不会因为老存档少了某个件就误判成损坏。
+// reelBodyDurabilityInFields 按官服口径算出渔轮本体此刻的耐久：等于主齿轮剩余寿命；
+// 任一熔断件寿命归零则本体为 0。缺件按满寿命处理，不会因为老存档少了某个件
+// 就误判成损坏。
 func (s *Server) reelBodyDurabilityInFields(ctx context.Context, reel *store.Item, fields []proto.Field) (float64, bool) {
 	lives, ok := s.reelPartLivesInFields(ctx, reel, fields)
 	if !ok {
 		return 0, false
 	}
-	weighted := reelBodyWeightWasher*lives[reelPartCatWasher] +
-		reelBodyWeightGear*lives[reelPartCatGear] +
-		reelBodyWeightBearing*lives[reelPartCatBearing] +
-		reelBodyWeightSpool*lives[reelPartCatSpool] +
-		reelBodyWeightHandle*lives[reelPartCatHandle] +
-		reelBodyWeightOil*lives[reelPartCatOil]
-	weakest := math.Inf(1)
 	for _, category := range reelBodyFuseCategories {
-		life := lives[category]
-		if life <= 0 {
+		if lives[category] <= 0 {
 			return 0, true
 		}
-		if life < weakest {
-			weakest = life
-		}
 	}
-	return clampUnit(math.Min(weighted, weakest+reelBodyWeakSpotTolerance)), true
+	return clampUnit(lives[reelPartCatGear]), true
 }
 
 // rodBodyDurabilityInFields 返回竿信息页应显示的本体寿命。
@@ -367,7 +347,8 @@ func (s *Server) rodBodyDurabilityInFields(ctx context.Context, fields []proto.F
 }
 
 // recalcReelBodyDurability 换件或修理之后重算本体耐久，并允许上调（不走单调保护）。
-// 本体是里面零件的综合：换掉烧穿的摩擦片必须能把外面那格抬起来，否则永远修不好。
+// 本体由主齿轮寿命决定并受熔断件约束：换掉烧穿的摩擦片或换新主齿轮必须能把外面
+// 那格抬起来，否则永远修不好。
 // 返回是否真的抬起来了。
 func (s *Server) recalcReelBodyDurability(ctx context.Context, row *store.Item) bool {
 	if s == nil || s.DB == nil || row == nil {

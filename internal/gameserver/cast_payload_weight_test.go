@@ -155,20 +155,23 @@ func TestRigWearKeyFollowsAssemblyCategory(t *testing.T) {
 		catBait:  "bait",
 		catFloat: "float",
 		29:       "default",
-		catReel:  "default",
+		catReel:  "reel",
 	}
 	for slot, want := range cases {
 		if got := wearKey(slot); got != want {
 			t.Fatalf("slot %d 应映射到 %q，实得 %q", slot, want, got)
 		}
 	}
-	if wearPerCatch[wearKey(catLine)] != 0 {
-		t.Fatal("主线不应按尾磨损")
+	if amount, ok := wearPerCatch[wearKey(catLine)]; !ok || amount != 0 {
+		t.Fatalf("主线不应按尾磨损：amount=%v ok=%v", amount, ok)
 	}
-	if wearPerCatch[wearKey(catHook)] != 0 {
-		t.Fatal("鱼钩不应按钓获渐进磨损")
+	if amount, ok := wearPerCatch[wearKey(catHook)]; !ok || amount != 0 {
+		t.Fatalf("鱼钩不应按钓获渐进磨损：amount=%v ok=%v", amount, ok)
 	}
-	if wearPerCatch[wearKey(catBait)] != 0 {
-		t.Fatal("鱼饵是消耗品，不应按耐久磨损")
+	if amount, ok := wearPerCatch[wearKey(catBait)]; !ok || amount != 0 {
+		t.Fatalf("鱼饵是消耗品，不应按耐久磨损：amount=%v ok=%v", amount, ok)
+	}
+	if amount, ok := wearPerCatch[wearKey(catReel)]; !ok || amount != 0 {
+		t.Fatalf("渔轮本体不应按钓获渐进磨损：amount=%v ok=%v", amount, ok)
 	}
 }
