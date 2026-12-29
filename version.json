@@ -9,11 +9,11 @@
     "download_mirror_url": "https://gh-proxy.com/https://github.com/OpenFisherCommunity/rf4_server_simulator/releases/download/v1.0.0/RF4SS-Hub-v1.0.0-win-x64.zip"
   },
   "preview": {
-    "version": "preview-20261228T002748Z-9756db5",
-    "build_ts": "20261228002748",
-    "released_at": "2026-12-28T00:29:05Z",
-    "notes_url": "https://github.com/OpenFisherCommunity/rf4_server_simulator/releases/tag/preview-20261228T002748Z-9756db5",
+    "version": "preview-20261229T070225Z-37120f0",
+    "build_ts": "20261229070225",
+    "released_at": "2026-12-29T07:03:50Z",
+    "notes_url": "https://github.com/OpenFisherCommunity/rf4_server_simulator/releases/tag/preview-20261229T070225Z-37120f0",
     "download_url": "https://github.com/OpenFisherCommunity/rf4_server_simulator/releases",
-    "download_mirror_url": "https://gh-proxy.com/https://github.com/OpenFisherCommunity/rf4_server_simulator/releases/download/preview-20261228T002748Z-9756db5/RF4SS-Hub-preview-20261228T002748Z-9756db5-win-x64.zip"
+    "download_mirror_url": "https://gh-proxy.com/https://github.com/OpenFisherCommunity/rf4_server_simulator/releases/download/preview-20261229T070225Z-37120f0/RF4SS-Hub-preview-20261229T070225Z-37120f0-win-x64.zip"
   }
 }
