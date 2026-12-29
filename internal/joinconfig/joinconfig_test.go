@@ -125,6 +125,67 @@ func TestValidateRejectsInvalidFields(t *testing.T) {
 	}
 }
 
+func TestValidateRejectsNonLetterRegion(t *testing.T) {
+	now := time.Now()
+	base := testConfig(t, now)
+	invalid := []struct {
+		name   string
+		region string
+	}{
+		{"empty", ""},
+		{"one_letter", "C"},
+		{"three_letters", "CHN"},
+		{"digits_and_punctuation", "1!"},
+		{"digit_first", "1A"},
+		{"digit_second", "A1"},
+		{"punctuation", "!!"},
+		{"leading_space", " C"},
+		{"trailing_space", "C "},
+		{"tab", "C\t"},
+		{"non_ascii_cjk", "中A"},
+		{"non_ascii_two_byte", "é"},
+		{"non_ascii_fullwidth", "ＣＮ"},
+	}
+	for _, tc := range invalid {
+		t.Run("reject/"+tc.name, func(t *testing.T) {
+			cfg := base
+			cfg.Region = tc.region
+			if err := cfg.Validate(now); err == nil {
+				t.Fatalf("非法区域代码 %q 被接受", tc.region)
+			}
+		})
+	}
+	valid := []struct {
+		name   string
+		region string
+	}{
+		{"upper", "CN"},
+		{"lower", "cn"},
+		{"mixed", "Us"},
+		{"other", "aZ"},
+	}
+	for _, tc := range valid {
+		t.Run("accept/"+tc.name, func(t *testing.T) {
+			cfg := base
+			cfg.Region = tc.region
+			if err := cfg.Validate(now); err != nil {
+				t.Fatalf("合法区域代码 %q 被拒绝: %v", tc.region, err)
+			}
+		})
+	}
+}
+
+func TestNewConfigChecksRegionBeforeUppercase(t *testing.T) {
+	now := time.Now()
+	cert := testCertificate(t, now)
+	// Unicode 大写转换会把长 s 和无点 i 映射成 ASCII 字母。
+	for _, region := range []string{"uſ", "ıt"} {
+		if _, err := NewConfig("192.0.2.10", 8443, region, "RF4_TEST", cert, now); err == nil {
+			t.Errorf("不应接受非 ASCII 区域 %q", region)
+		}
+	}
+}
+
 func TestEnsurePrivateKeyPersists(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "certs", "join-config.key")
 	first, err := EnsurePrivateKey(path)

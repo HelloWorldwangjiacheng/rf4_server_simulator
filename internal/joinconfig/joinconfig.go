@@ -61,7 +61,7 @@ func NewConfig(host string, port int, region, serverName string, certPEM []byte,
 		Schema:      Schema,
 		Host:        strings.TrimSpace(host),
 		Port:        port,
-		Region:      strings.ToUpper(strings.TrimSpace(region)),
+		Region:      strings.TrimSpace(region),
 		ServerName:  strings.TrimSpace(serverName),
 		Certificate: base64.StdEncoding.EncodeToString(certPEM),
 		CertSHA256:  hex.EncodeToString(sum[:]),
@@ -70,6 +70,8 @@ func NewConfig(host string, port int, region, serverName string, certPEM []byte,
 	if err := cfg.Validate(now); err != nil {
 		return Config{}, err
 	}
+	// 先校验原始字母，避免 Unicode 大写转换把非 ASCII 区域变为合法值。
+	cfg.Region = strings.ToUpper(cfg.Region)
 	return cfg, nil
 }
 
@@ -84,7 +86,7 @@ func (c Config) Validate(now time.Time) error {
 	if c.Port < 1 || c.Port > 65535 {
 		return fmt.Errorf("无效的服务器端口: %d", c.Port)
 	}
-	if len(c.Region) != 2 {
+	if len(c.Region) != 2 || !isASCIILetter(c.Region[0]) || !isASCIILetter(c.Region[1]) {
 		return fmt.Errorf("无效的区域代码: %q", c.Region)
 	}
 	if c.IssuedAt.IsZero() || c.IssuedAt.After(now.Add(5*time.Minute)) {
@@ -109,6 +111,11 @@ func (c Config) Validate(now time.Time) error {
 		return errors.New("证书 SHA256 不匹配")
 	}
 	return nil
+}
+
+// isASCIILetter 只认 ASCII 大小写字母，区域代码不接受数字、标点、空白或非 ASCII 字符。
+func isASCIILetter(b byte) bool {
+	return ('A' <= b && b <= 'Z') || ('a' <= b && b <= 'z')
 }
 
 // CertificatePEM 解码并限制证书大小，避免异常响应占用过多内存。
